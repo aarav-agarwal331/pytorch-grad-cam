@@ -2,7 +2,7 @@ from typing import Callable, List, Optional, Tuple
 import warnings
 
 from pytorch_grad_cam.base_cam import BaseCAM
-from pytorch_grad_cam.utils.model_targets import ClassifierOutputTarget
+from pytorch_grad_cam.utils.model_targets import ClassifierOutputReST
 import torch
 import numpy as np
 
@@ -20,6 +20,11 @@ Weights the activation maps using the gradient and Hessian-Vector product.
 This method (https://arxiv.org/abs/2501.06261) reinterpret CAM methods (include GradCAM, HiResCAM and the original CAM) from a Shapley value perspective.
 """
 class ShapleyCAM(BaseCAM):
+    # The paper uses the ReST target. A raw logit on a ReLU/pooling/linear head
+    # is piecewise linear in the activations, so its Hessian-vector product is
+    # exactly zero and ShapleyCAM would silently reduce to GradCAM.
+    default_target = ClassifierOutputReST
+
     def __init__(self, model, target_layers,
                  reshape_transform=None):
         super(

@@ -11,6 +11,10 @@ from pytorch_grad_cam.utils.svd_on_activations import get_2d_projection
 
 
 class BaseCAM:
+    # Target built for each image when ``targets`` is None. Subclasses can
+    # override this when the raw logit is not a good default.
+    default_target = ClassifierOutputTarget
+
     def __init__(
         self,
         model: torch.nn.Module,
@@ -117,7 +121,7 @@ class BaseCAM:
                     "the model to return a Tensor."
                 )
             target_categories = np.argmax(outputs.cpu().data.numpy(), axis=-1)
-            targets = [ClassifierOutputTarget(category) for category in target_categories]
+            targets = [self.default_target(category) for category in target_categories]
 
         if self.uses_gradients:
             self.model.zero_grad()
