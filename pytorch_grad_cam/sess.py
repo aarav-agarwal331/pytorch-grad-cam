@@ -198,7 +198,9 @@ class SESS:
                 outputs = self.model(batch)
                 if self.use_softmax_scores:
                     outputs = torch.softmax(outputs, dim=-1)
-                scores.append(target(outputs).cpu().data.numpy())
+                # One score per patch. A single-logit binary model gives
+                # (batch, 1) here, which would break the ranking below.
+                scores.append(target(outputs).cpu().data.numpy().reshape(len(batch)))
         # Negative scores can't be used as weights.
         return np.maximum(np.concatenate(scores), 0)
 

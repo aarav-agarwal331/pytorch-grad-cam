@@ -15,7 +15,10 @@ from pytorch_grad_cam import (
 )
 from pytorch_grad_cam.sess import sliding_window
 from pytorch_grad_cam.utils.image import preprocess_image
-from pytorch_grad_cam.utils.model_targets import ClassifierOutputTarget
+from pytorch_grad_cam.utils.model_targets import (
+    BinaryClassifierOutputTarget,
+    ClassifierOutputTarget,
+)
 
 
 @pytest.fixture
@@ -134,3 +137,32 @@ def test_sess_invalid_arguments():
 ])
 def test_sliding_window(height, width, step_size, window_size, expected):
     assert sliding_window(height, width, step_size, window_size) == expected
+
+
+@pytest.mark.parametrize("category", [0, 1])
+@pytest.mark.parametrize("use_softmax_scores", [False, True])
+def test_sess_single_logit_binary_model(category, use_softmax_scores):
+    # A binary classifier with one output logit gives one score per patch
+    # with shape (n, 1); SESS used to fail on it while ranking the patches.
+    torch.manual_seed(0)
+    model = torch.nn.Sequential(
+        torch.nn.Conv2d(3, 4, 3, padding=1),
+        torch.nn.ReLU(),
+        torch.nn.AdaptiveAvgPool2d(1),
+        torch.nn.Flatten(),
+        torch.nn.Linear(4, 1),
+    ).eval()
+    input_tensor = torch.rand(2, 3, 8, 12)
+    with SESS(
+        model,
+        [model[0]],
+        scales=[8, 12],
+        use_softmax_scores=use_softmax_scores,
+        smooth=False,
+    ) as cam:
+        patches, _ = cam.collect_patches(input_tensor[:1], 8, 8)
+        scores = cam.get_scores(patches, BinaryClassifierOutputTarget(category))
+        assert scores.shape == (len(patches),)
+        grayscale_cam = cam(input_tensor, [BinaryClassifierOutputTarget(category)] * 2)
+    assert grayscale_cam.shape == (2, 8, 12)
+    assert np.isfinite(grayscale_cam).all()
